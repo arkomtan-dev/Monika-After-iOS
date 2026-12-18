@@ -127,6 +127,17 @@ jobs:
           cat tools/leave_probe/probe_result.txt
           grep -qx OK tools/leave_probe/probe_result.txt
 
+      - name: Check files in Documents/game replace the app's own
+        env:
+          SDL_VIDEODRIVER: ""
+        run: |
+          export MAS_IOS_DOCS_TEST=$PWD/tools/override_probe/docs/game
+          timeout -k 10 -s INT 90 xvfb-run -a -s "-screen 0 1280x720x24" renpy/renpy.sh tools/override_probe > override.log 2>&1 < /dev/null || true
+          tail -20 override.log
+          cat tools/override_probe/traceback.txt 2>/dev/null || true
+          cat tools/override_probe/probe_result.txt
+          grep -qx OK tools/override_probe/probe_result.txt
+
       - name: Check finger scrolling and the keyboard coming back
         env:
           SDL_VIDEODRIVER: ""
@@ -325,6 +336,7 @@ jobs:
           check '[ -f "$base/game/00ioschess.rpyc" ]' "chess adapter included"
           check '[ -f "$base/game/00iosleave.rpyc" ]' "leaving-the-app prompt included"
           check '[ -f "$base/game/00iostouch.rpyc" ]' "finger scrolling and keyboard fix included"
+          check 'grep -rq "_mas_ios_override" "$base/renpy"' "files in Documents/game replace the app's own"
           check '/usr/libexec/PlistBuddy -c "Print :NSLocalNetworkUsageDescription" "$app/Info.plist"' "can ask for local network access (Monika Sync)"
           [ "$bad" = 0 ] || exit 1
           mkdir Payload

@@ -334,6 +334,69 @@ RENPY_SCRIPTS_NEW = """            if (
 """ + RENPY_SCRIPTS_OLD
 
 
+# renpy/loader.py finds files (images, sounds, fonts...) in the search path,
+# app first. On PC, players change Monika by replacing files in the game
+# folder; on iOS the app's folder can't be changed, so files in
+# Documents/game win instead. Scripts and Ren'Py's caches don't: the app's
+# own are always used (see RENPY_SCRIPTS above).
+RENPY_LOADER_OLD = """def transfn(name):
+    \"\"\"
+    Tries to translate the name to a file that exists in one of the
+    searched directories.
+    \"\"\"
+"""
+
+RENPY_LOADER_HELPER = """# Monika After Story iOS: Documents/game wins over the app's own files.
+_mas_ios_docs_game = None
+
+_MAS_IOS_KEEP_EXT = (".rpy", ".rpyc", ".rpym", ".rpymc", ".rpyb", ".rpa", ".rpi")
+
+
+def _mas_ios_override(name):
+    global _mas_ios_docs_game
+
+    if _mas_ios_docs_game is None:
+        d = ""
+        if renpy.ios:
+            d = os.path.join(os.path.expanduser("~/Documents"), "game")
+        elif os.environ.get("MAS_IOS_DOCS_TEST"):
+            d = os.environ["MAS_IOS_DOCS_TEST"]
+        _mas_ios_docs_game = d
+
+    if not _mas_ios_docs_game:
+        return None
+
+    lower = name.lower()
+    if lower.startswith(("cache/", "saves/")) or lower.endswith(_MAS_IOS_KEEP_EXT):
+        return None
+
+    fn = os.path.join(_mas_ios_docs_game, name)
+    if os.path.isfile(fn):
+        return fn
+    return None
+
+
+"""
+
+RENPY_TRANSFN_OLD = """    if isinstance(name, bytes):
+        name = name.decode("utf-8")
+
+    for d in renpy.config.searchpath:
+        fn = os.path.join(renpy.config.basedir, d, name)
+"""
+
+RENPY_TRANSFN_NEW = """    if isinstance(name, bytes):
+        name = name.decode("utf-8")
+
+    fn = _mas_ios_override(name)
+    if fn is not None:
+        return fn
+
+    for d in renpy.config.searchpath:
+        fn = os.path.join(renpy.config.basedir, d, name)
+"""
+
+
 def patch_renpy(sdk):
     main = os.path.join(sdk, "renpy", "main.py")
     launcher = os.path.join(sdk, "renpy.py")
@@ -342,6 +405,10 @@ def patch_renpy(sdk):
     script = os.path.join(sdk, "renpy", "script.py")
     if "/Documents/game" not in read(script):
         replace_once(script, RENPY_SCRIPTS_OLD, RENPY_SCRIPTS_NEW, "renpy: app's own scripts win over copies in Documents/game")
+    loader = os.path.join(sdk, "renpy", "loader.py")
+    if "_mas_ios_override" not in read(loader):
+        replace_once(loader, RENPY_LOADER_OLD, RENPY_LOADER_HELPER + RENPY_LOADER_OLD, "renpy: Documents/game override helper")
+        replace_once(loader, RENPY_TRANSFN_OLD, RENPY_TRANSFN_NEW, "renpy: files in Documents/game win over the app's")
     if "Monika After Story iOS" in read(launcher):
         print("Ren'Py SDK already patched")
         return

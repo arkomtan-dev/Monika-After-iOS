@@ -225,6 +225,11 @@ game was doing and how much memory it used in the seconds before.
 - **Submod Updater Plugin:** doesn't work on iOS (it downloads updates and
   unpacks them over the game's files, which the app can't change); leave it
   out. To update a submod, copy its new version over the old one.
+- **Replacing MAS's own files** (custom sprites, eyes, body, sounds...)
+  works like on PC: put your version at the same path under the app's
+  `game/` folder (for example `game/mod_assets/monika/...`) and it's used
+  instead of the built-in one. Scripts are the exception: the app always
+  uses its own.
 - **Copying your whole PC `game` folder** is harmless: the app ignores the PC
   copies of MAS's own scripts and uses its built-in ones. It does waste
   space, though, so copying only the four DDLC files, `Submods` and your
